@@ -1,8 +1,15 @@
 # AssetCarry
 
-**讓靜態網站部署新版後，舊分頁仍能載入原本的 JavaScript 和 CSS。**
+**網站更新後，讓沒重新整理的舊分頁也能繼續用。**
 
-如果使用者在部署前就開著網站，當他稍後才開啟一個延遲載入的頁面，瀏覽器仍會請求舊版 chunk。新版部署若刪掉了這個檔案，請求就會回傳 404。AssetCarry 會比對兩版的建置目錄，把舊分頁可能需要的檔案帶進新的部署產物。
+假設客戶一直開著你的後台。你更新了網站，他這時才第一次點「報表」。舊分頁還記得舊版檔名 `reports-old.js`，但你剛上傳的新版只包含 `reports-new.js`，所以舊分頁收到 404，打不開報表。
+
+AssetCarry 讀取**目前線上的建置目錄**和**準備上線的建置目錄**，另外產生一個 `release/`。裡面有新版頁面，也保留舊分頁可能還會請求的 JavaScript 和 CSS。把 `release/` 上傳到你的靜態網站主機即可。
+
+| 網站更新後 | 直接上傳新版 `dist/` | 上傳 AssetCarry 產出的 `release/` |
+| --- | --- | --- |
+| 舊分頁第一次開報表 | 404 | 正常 |
+| 新分頁第一次開報表 | 正常 | 正常 |
 
 ## 快速開始
 
@@ -10,7 +17,6 @@
 
 ```sh
 npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.2.0/assetcarry-0.2.0.tgz
-assetcarry check --previous previous-dist --next dist
 assetcarry stage --previous previous-dist --next dist --out release
 ```
 

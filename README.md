@@ -1,32 +1,33 @@
 # AssetCarry
 
-**Keep old JavaScript and CSS chunks reachable after a static deploy.**
+**Prevent missing-file errors in browser tabs left open during a static website deploy.**
+
+**網站更新後，讓沒重新整理的舊分頁也能繼續用。** [繁體中文說明](docs/README.zh-TW.md)
+
+A customer leaves your dashboard open. You deploy an update. They click **Reports** for the first time, and the tab requests yesterday’s `reports-old.js`. The new deployment only has `reports-new.js`, so the old URL returns 404 and Reports fails to open.
+
+AssetCarry takes **the previously deployed build** and **the new build**. It creates a **new folder to deploy** with today's pages and both versions of the JavaScript and CSS files your tabs may still request.
+
+| Request after deployment | Upload `dist/` as-is | Upload AssetCarry’s `release/` |
+| --- | --- | --- |
+| Old tab requests `reports-old.js` | 404 | 200 |
+| New tab requests `reports-new.js` | 200 | 200 |
 
 [![CI](https://github.com/terryuuang/assetcarry/actions/workflows/ci.yml/badge.svg)](https://github.com/terryuuang/assetcarry/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/terryuuang/assetcarry)](https://github.com/terryuuang/assetcarry/releases/latest)
 [![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
-[繁體中文](docs/README.zh-TW.md)
-
-An open browser tab still knows yesterday's chunk URL. If today's deployment drops that file, a lazy-loaded route can fail the first time a user opens it. AssetCarry compares two static build directories and stages a deployable build that serves the new HTML alongside the old chunks. It runs locally, with zero npm dependencies and no changes to your app or hosting configuration.
-
-```text
-                              Deploy next/     Deploy release/
-Old tab → gallery-8a17c2.js        404                200
-New tab → gallery-c863a4.js        200                200
-```
 
 ## Quick start
 
-Requires Node.js 22 or newer. Run the CLI from the versioned [GitHub release package](https://github.com/terryuuang/assetcarry/releases/tag/v0.2.0).
+Have two builds ready: `previous-dist/` is the build you're currently serving, and `dist/` is the build you want to publish. The CLI requires Node.js 22 or newer.
 
 ```sh
 npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.2.0/assetcarry-0.2.0.tgz
 
-assetcarry check --previous previous-dist --next dist
 assetcarry stage --previous previous-dist --next dist --out release
 ```
 
-`check` lists the old asset paths that would disappear. Exit code 1 reports paths you can carry. `stage` copies the candidate and the retained assets into a fresh directory. Deploy **`release/`**. Keep the original **`dist/`** from each successful deployment as your next comparison input, so old assets age out when you stop including that build.
+Deploy **`release/`**. Keep the original **`dist/`** from each successful deployment as your next comparison input, so old assets age out when you stop including that build. Use `assetcarry check --previous previous-dist --next dist` to preview which files would disappear before staging.
 
 Pass `--assets _astro` for content-hashed assets under `_astro/`, or repeat it for several directories. The default is `assets/`, which matches a typical Vite build. Use directory paths relative to the build root and omit trailing slashes. Select directories containing immutable, cache-busted assets, including lazy chunks. Paths outside those directories always come from the candidate.
 
