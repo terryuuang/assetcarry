@@ -31,3 +31,7 @@ The `verify --json` report has `schemaVersion: 1` and `command: "verify"`. It us
 | `failures` | Sorted by build-relative path. Each item has `path` and `reason`. |
 
 Failure reasons include `missing` (HTTP 404 or 410), `html-instead-of-asset` (HTML served for JS or CSS), `wrong-content-type`, `different-content`, `redirect`, `http-status`, `timeout`, and `network-error`. Failures include `httpStatus` and `contentType` where available. For content mismatches, the report supplies the two SHA-256 values, or the expected byte count and minimum received count when the response is already larger than the expected file.
+
+With `--expect-404` or `--check-cache`, the report also includes `probes.checked` and `probes.passed`. These count the extra requests for intentionally missing paths and, for `--check-cache`, the HTML at the base URL. The top-level asset counts keep their existing meaning.
+
+Cache failures use `asset-cache-policy` or `html-cache-policy` and include the observed `cacheControl` value. Asset cache failures also include `minMaxAge`, expressed in seconds. A missing-path probe that receives HTML with HTTP 200 reports `html-instead-of-404`. Other unexpected statuses report `expected-404`.

@@ -17,7 +17,7 @@ Find the failing request in the browser's Network tab. The response helps distin
 Keep the raw build that was deployed previously and the raw build you are about to deploy. Stage both generations with AssetCarry, upload the result to your preview host, and then verify the deployment.
 
 ```sh
-npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.3.0/assetcarry-0.3.0.tgz
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.4.0/assetcarry-0.4.0.tgz
 
 assetcarry stage --previous previous-dist --next dist --out release
 # Upload release/ to your preview host before running verify.
@@ -32,6 +32,8 @@ For example, the local reproduction reports an SPA fallback like this:
 0/1 asset(s) verified at http://127.0.0.1:8080/
   ! "assets/gallery-8a17c2.js": html-instead-of-asset (HTTP 200 "text/html")
 ```
+
+To fail CI when the rewrite still serves HTML for missing assets, add `--expect-404 assets/missing-canary.js`. If the host should also serve different cache headers for HTML and hashed assets, add `--check-cache --min-max-age 31536000` to enforce a one-year minimum for the asset paths.
 
 Run `npm run demo` from a checkout to reproduce the failure and see the staged build pass. Background: [Vite troubleshooting](https://vite.dev/guide/troubleshooting) · [Cloudflare Pages SPA fallback](https://developers.cloudflare.com/pages/configuration/serving-pages/#single-page-application-spa-rendering).
 

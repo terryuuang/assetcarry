@@ -135,3 +135,70 @@ test('rejects disagreeing expected builds before requesting the site', async (t)
   assert.match(result.stderr, /Builds disagree/);
   assert.equal(hits, 0);
 });
+
+test('catches combined asset cache rules, cached HTML, and a missing asset masked by SPA fallback', async (t) => {
+  const run = await setup(t, { old: { 'good.js': javascript, 'bad.js': javascript } }, (request, response) => {
+    if (request.url === '/preview/') {
+      response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'max-age=0, s-maxage=300' }).end('<title>SPA</title>');
+    } else if (request.url === '/preview/assets/good.js') {
+      response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=31536000, immutable' }).end(javascript);
+    } else if (request.url === '/preview/assets/bad.js') {
+      response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': ['no-cache', 'public, max-age=31536000, immutable'] }).end(javascript);
+    } else {
+      response.writeHead(200, { 'content-type': 'text/html' }).end('<title>SPA fallback</title>');
+    }
+  });
+
+  const result = await run(['--check-cache', '--min-max-age', '31536000', '--expect-404', 'assets/does-not-exist.js']);
+  assert.equal(result.status, 5, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.passed, 1);
+  assert.deepEqual(report.probes, { checked: 2, passed: 0 });
+  assert.deepEqual(report.failures.map(({ path, reason }) => [path, reason]), [
+    ['/', 'html-cache-policy'],
+    ['assets/bad.js', 'asset-cache-policy'],
+    ['assets/does-not-exist.js', 'html-instead-of-404'],
+  ]);
+  assert.match(report.failures[1].cacheControl, /no-cache/);
+  assert.equal(report.failures[1].minMaxAge, 31536000);
+});
+
+test('accepts revalidated HTML, immutable assets and separate 404s under a URL prefix', async (t) => {
+  const run = await setup(t, { old: { 'good.js': javascript } }, (request, response) => {
+    if (request.url === '/preview/') {
+      response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-cache' }).end('<title>SPA</title>');
+    } else if (request.url === '/preview/assets/good.js') {
+      response.writeHead(200, { 'content-type': 'application/javascript', 'cache-control': 'PUBLIC, MAX-AGE="31536000", IMMUTABLE' }).end(javascript);
+    } else {
+      response.writeHead(404, { 'content-type': 'text/html' }).end('<title>Not Found</title>');
+    }
+  });
+
+  const result = await run(['--check-cache', '--min-max-age', '31536000',
+    '--expect-404', 'assets/missing.js', '--expect-404', 'assets/missing.css']);
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.passed, 1);
+  assert.deepEqual(report.probes, { checked: 3, passed: 3 });
+
+  const stricter = await run(['--check-cache', '--min-max-age', '31536001']);
+  assert.equal(stricter.status, 5);
+  assert.equal(JSON.parse(stricter.stdout).failures[0].reason, 'asset-cache-policy');
+});
+
+test('rejects existing files, paths outside the asset scope, and invalid caching arguments', async (t) => {
+  let hits = 0;
+  const run = await setup(t, { old: { 'existing.js': javascript } }, (_request, response) => {
+    hits++;
+    response.writeHead(500).end();
+  });
+  for (const args of [
+    ['--expect-404', 'assets/existing.js'], ['--expect-404', 'assets/../index.html'],
+    ['--expect-404', 'index.html'], ['--min-max-age', '42'], ['--check-cache', '--min-max-age', '0'],
+  ]) {
+    const result = await run(args);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /requires/);
+  }
+  assert.equal(hits, 0);
+});

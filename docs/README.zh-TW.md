@@ -17,7 +17,7 @@ AssetCarry 讀取**目前線上的建置目錄**和**準備上線的建置目錄
 需要 Node.js 22 以上。
 
 ```sh
-npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.3.0/assetcarry-0.3.0.tgz
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.4.0/assetcarry-0.4.0.tgz
 assetcarry stage --previous previous-dist --next dist --out release
 ```
 
@@ -32,7 +32,7 @@ assetcarry stage --previous previous-dist --next dist --out release
 在 workflow 產生 `dist/` 並下載上一版原始建置產物之後，加入以下步驟：
 
 ```yaml
-- uses: terryuuang/assetcarry@v0.3.0
+- uses: terryuuang/assetcarry@v0.4.0
   id: carry
   with:
     previous: previous-dist
@@ -51,6 +51,16 @@ assetcarry verify --build previous-dist --build dist \
 ```
 
 如果主機找不到 `.js` 就回傳首頁，HTTP 狀態仍可能是 200。這個檢查會比對實際下載的內容，並檢查 JS 和 CSS 的 MIME 類型。有問題時會列出檔名與原因，回傳退出碼 `5`，可用來阻擋正式部署。若網站有子路徑，請一併寫進網址。瀏覽器若顯示 `Failed to fetch dynamically imported module` 或 `ChunkLoadError`，可參考[排錯指南](failed-to-fetch-dynamically-imported-module.md)。
+
+### 驗收快取和 404 設定
+
+```sh
+assetcarry verify --build dist --base-url https://preview.example.com/ \
+  --check-cache --min-max-age 31536000 \
+  --expect-404 assets/missing-canary.js
+```
+
+這會檢查有雜湊的檔案是否宣告至少一年 `immutable` 快取、首頁 HTML 是否會重新驗證，以及不存在的 JS 是否確實回傳 404。若首頁還是會蓋住缺失檔案，檢查就會失敗。只在 `--assets` 選擇適用不可變快取的目錄。
 
 ## 重現部署前後的差異
 

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.4.0
+
+- Probe missing asset paths with `verify --expect-404` to catch an SPA rewrite that sends HTML with HTTP 200 for nonexistent chunks.
+- Check immutable asset and revalidated HTML caching with `verify --check-cache`. Use `--min-max-age` to enforce a minimum asset cache lifetime.
+- Report asset verification and explicit HTTP probe counts separately.
+
 ## 0.3.0
 
 - Verify old and new build assets against a deployed preview or production URL.

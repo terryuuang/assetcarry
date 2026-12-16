@@ -23,7 +23,7 @@ AssetCarry takes **the previously deployed build** and **the new build**. It cre
 Have two builds ready: `previous-dist/` is the build you're currently serving, and `dist/` is the build you want to publish. The CLI requires Node.js 22 or newer.
 
 ```sh
-npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.3.0/assetcarry-0.3.0.tgz
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.4.0/assetcarry-0.4.0.tgz
 
 assetcarry stage --previous previous-dist --next dist --out release
 ```
@@ -52,6 +52,19 @@ Use the site's real URL prefix, such as `/my-app/` on GitHub Pages. `verify` dow
 
 In GitHub Actions, run the same command after the preview deploy step, once the host marks it ready. If the CLI is not installed in the job, invoke it directly with the same release package shown [below](#deploy-from-ci). Use `--json` to capture the failing file paths and reasons in machine-readable form.
 
+### Check caching and missing-file routing
+
+Use these optional checks if the site should cache hashed files for a year, revalidate its HTML, and return 404 for missing files under `assets/`.
+
+```sh
+assetcarry verify --build previous-dist --build dist \
+  --base-url https://preview.example.com/my-app/ \
+  --check-cache --min-max-age 31536000 \
+  --expect-404 assets/missing-canary.js
+```
+
+`--check-cache` checks the visible `Cache-Control` response header. Selected assets must declare `immutable` and a browser `max-age` of at least `--min-max-age` seconds (default 1), without a conflicting `no-cache` or `no-store` directive. The HTML at the base URL must be revalidated or uncached. `--expect-404` accepts build-relative paths under your selected asset directories. You can repeat it to test several paths. It catches rewrites that return the app shell with HTTP 200 for a file that should be missing. These probes cover the configured URL and asset paths. CDN-specific cache headers, compression policy, and other HTML routes can be tested separately.
+
 ## Reproduce the failure locally
 
 ```sh
@@ -69,7 +82,7 @@ Make a previous **raw** production build available to the deploy job, for exampl
 ```yaml
 - name: Retain chunks from the previous deployment
   id: carry
-  uses: terryuuang/assetcarry@v0.3.0
+  uses: terryuuang/assetcarry@v0.4.0
   with:
     previous: previous-dist
     next: dist
@@ -80,7 +93,7 @@ Make a previous **raw** production build available to the deploy job, for exampl
 Pass `${{ steps.carry.outputs.output-dir }}` to the upload step. The action also sets `retained-files` and `retained-bytes`. Use a YAML multiline value for `previous` or `assets` to specify more than one directory. The action uses the GitHub runner's Node.js runtime, so it works without an npm install step. Other CI systems can use the CLI directly:
 
 ```sh
-npm exec --yes --package=https://github.com/terryuuang/assetcarry/releases/download/v0.3.0/assetcarry-0.3.0.tgz -- \
+npm exec --yes --package=https://github.com/terryuuang/assetcarry/releases/download/v0.4.0/assetcarry-0.4.0.tgz -- \
   assetcarry stage --previous previous-dist --next dist --out release --max-bytes 5242880
 # Upload release/ to your host. Archive dist/ after the deploy succeeds.
 ```

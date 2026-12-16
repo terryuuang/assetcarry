@@ -15,6 +15,9 @@ Options
   --build DIR      Expected build directory (verify only, repeatable)
   --base-url URL   Deployed site, including any URL prefix (verify only)
   --timeout-ms N   Timeout for each HTTP request (verify only, default: 10000)
+  --check-cache    Require immutable asset caching and revalidated HTML (verify only)
+  --min-max-age N  Minimum asset max-age in seconds with --check-cache (default: 1)
+  --expect-404 P   Require HTTP 404 for a missing asset path (verify only, repeatable)
   --next DIR       Candidate build directory
   --previous DIR   Previous build directory (repeat for older builds)
   --assets DIR     Immutable asset directory inside each build (repeatable, default: assets)
@@ -56,22 +59,28 @@ async function verify(values) {
     throw new UsageError('Pass --build DIR and --base-url URL to verify.');
   }
   if (['next', 'previous', 'out', 'max-bytes'].some((key) => values[key] !== undefined)) {
-    throw new UsageError('Use verify with --build, --base-url, --assets, --timeout-ms, or --json.');
+    throw new UsageError('--next, --previous, --out, and --max-bytes apply only to check or stage.');
   }
   const report = await verifyDeployment({
     baseUrl: values['base-url'],
     builds: values.build,
     scopes: values.assets,
     timeoutMs: values['timeout-ms'],
+    checkCache: values['check-cache'],
+    minMaxAge: values['min-max-age'],
+    expect404: values['expect-404'],
   });
   if (values.json) {
     console.log(JSON.stringify(report, null, 2));
   } else {
     console.log(`${report.passed}/${report.checked} asset(s) verified at ${report.baseUrl}`);
+    if (report.probes) console.log(`${report.probes.passed}/${report.probes.checked} HTTP probe(s) passed`);
     for (const failure of report.failures) {
-      const { path, httpStatus, contentType, reason } = failure;
+      const { path, httpStatus, contentType, reason, cacheControl, minMaxAge } = failure;
       const response = httpStatus ? ` (HTTP ${httpStatus}${contentType ? ` ${JSON.stringify(contentType)}` : ''})` : '';
-      console.log(`  ! ${JSON.stringify(path)}: ${reason}${response}`);
+      const cache = cacheControl !== undefined ? ` Cache-Control: ${JSON.stringify(cacheControl)}` : '';
+      const target = minMaxAge !== undefined ? ` (expected immutable, max-age >= ${minMaxAge})` : '';
+      console.log(`  ! ${JSON.stringify(path)}: ${reason}${response}${cache}${target}`);
     }
   }
   return report.failures.length ? 5 : 0;
@@ -84,6 +93,9 @@ async function main() {
       build: { type: 'string', multiple: true },
       'base-url': { type: 'string' },
       'timeout-ms': { type: 'string' },
+      'check-cache': { type: 'boolean' },
+      'min-max-age': { type: 'string' },
+      'expect-404': { type: 'string', multiple: true },
       next: { type: 'string' },
       previous: { type: 'string', multiple: true },
       out: { type: 'string' },
@@ -109,8 +121,8 @@ async function main() {
     throw new UsageError('Expected check, stage, or verify. See --help.');
   }
   if (command === 'verify') return verify(values);
-  if (['build', 'base-url', 'timeout-ms'].some((key) => values[key] !== undefined)) {
-    throw new UsageError('--build, --base-url, and --timeout-ms apply only to verify.');
+  if (['build', 'base-url', 'timeout-ms', 'check-cache', 'min-max-age', 'expect-404'].some((key) => values[key] !== undefined)) {
+    throw new UsageError('Build, URL, and HTTP verification options require the verify command.');
   }
   if (!values.next || !values.previous?.length || values.previous.includes('')) {
     throw new UsageError('Pass --next DIR and at least one --previous DIR.');
