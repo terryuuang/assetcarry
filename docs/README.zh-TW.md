@@ -74,6 +74,10 @@ assetcarry verify --build dist --base-url https://preview.example.com/ \
 
 ## 重現部署前後的差異
 
+![實際 Chrome 錄影。舊分頁第一次載入 Angular 報表收到 404。部署 AssetCarry 的產物後，同一個網址回傳 200，報表在原分頁開啟，重整次數是 0。](images/chrome-deploy-demo.gif)
+
+錄影使用兩份 Angular 正式建置。下方的本機範例可以不安裝額外套件就重現部署行為。
+
 ```sh
 git clone https://github.com/terryuuang/assetcarry.git
 cd assetcarry

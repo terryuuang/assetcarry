@@ -82,6 +82,10 @@ assetcarry verify --build previous-dist --build dist \
 
 ## Reproduce the failure locally
 
+![Chrome recording of a real Angular deployment test. An open tab requests the old reports chunk and gets HTTP 404. After staging the release with AssetCarry, the same request returns HTTP 200 and the report opens with zero tab reloads.](docs/images/chrome-deploy-demo.gif)
+
+The recording uses two Angular production builds. The same Chrome tab retries the same chunk URL after AssetCarry restores the old file. Run the dependency-free demo below to reproduce the deployment behavior locally.
+
 ```sh
 git clone https://github.com/terryuuang/assetcarry.git
 cd assetcarry
