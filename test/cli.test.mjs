@@ -187,3 +187,51 @@ test('GitHub Action fails without deploy output when retention exceeds its budge
   assert.equal(await readFile(outputFile, 'utf8'), '');
   await assert.rejects(lstat(path.join(root, 'release')), { code: 'ENOENT' });
 });
+
+test('Angular preset stages root bundles and hashed media without carrying mutable app files', async (t) => {
+  const root = await fixture(t, {
+    old: {
+      'main-QWJLBG44.js': 'old root',
+      'chunk-g4V_W1-m.js': 'old chunk',
+      'styles-aB12cd34.css': 'old stylesheet',
+      'media/icon-ABCDEFGH.svg': 'old media',
+      'media/logo.svg': 'mutable media',
+      'ngsw-worker.js': 'old worker',
+      'assets/settings.js': 'old config',
+      'index.html': 'old HTML',
+      'extra/pinned.wasm': 'selected extra',
+    },
+    new: {
+      'main-ABCDEFGH.js': 'new root',
+      'ngsw-worker.js': 'new worker',
+      'assets/settings.js': 'new config',
+      'index.html': 'new HTML',
+    },
+  });
+  const result = run(root, 'stage', ...inputs, '--preset', 'angular', '--assets', 'extra', '--out', 'release');
+  assert.equal(result.status, 0, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.preset, 'angular');
+  assert.deepEqual(report.carry.map(({ path }) => path), [
+    'chunk-g4V_W1-m.js', 'extra/pinned.wasm', 'main-QWJLBG44.js',
+    'media/icon-ABCDEFGH.svg', 'styles-aB12cd34.css',
+  ]);
+  assert.equal(await readFile(path.join(root, 'release/index.html'), 'utf8'), 'new HTML');
+  assert.equal(await readFile(path.join(root, 'release/ngsw-worker.js'), 'utf8'), 'new worker');
+  assert.equal(await readFile(path.join(root, 'release/assets/settings.js'), 'utf8'), 'new config');
+  assert.equal(await readFile(path.join(root, 'release/chunk-g4V_W1-m.js'), 'utf8'), 'old chunk');
+  await assert.rejects(lstat(path.join(root, 'release/media/logo.svg')), { code: 'ENOENT' });
+});
+
+test('Angular preset blocks a same-name root chunk whose debug ID changes', async (t) => {
+  const root = await fixture(t, {
+    old: { 'chunk-ABCD1234.js': 'export const value = 1;\n//# debugId=one' },
+    new: { 'chunk-ABCD1234.js': 'export const value = 1;\n//# debugId=two' },
+  });
+  const result = run(root, 'stage', ...inputs, '--preset', 'angular', '--out', 'release');
+  assert.equal(result.status, 3, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).conflicts, [
+    { path: 'chunk-ABCD1234.js', reason: 'different-content' },
+  ]);
+  await assert.rejects(lstat(path.join(root, 'release')), { code: 'ENOENT' });
+});

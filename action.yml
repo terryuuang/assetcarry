@@ -16,9 +16,11 @@ inputs:
     required: false
     default: release
   assets:
-    description: Paths of immutable asset directories inside each build, one per line.
+    description: Paths of immutable asset directories inside each build, one per line. Defaults to assets when no preset is selected.
     required: false
-    default: assets
+  preset:
+    description: Use angular to select hashed bundles at the browser build root and hashed files inside media/.
+    required: false
   max-bytes:
     description: Optional byte limit for newly retained files.
     required: false

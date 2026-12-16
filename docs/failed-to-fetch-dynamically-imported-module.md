@@ -17,14 +17,14 @@ Find the failing request in the browser's Network tab. The response helps distin
 Keep the raw build that was deployed previously and the raw build you are about to deploy. Stage both generations with AssetCarry, upload the result to your preview host, and then verify the deployment.
 
 ```sh
-npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.4.0/assetcarry-0.4.0.tgz
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.5.0/assetcarry-0.5.0.tgz
 
 assetcarry stage --previous previous-dist --next dist --out release
 # Upload release/ to your preview host before running verify.
 assetcarry verify --build previous-dist --build dist --base-url https://preview.example.com/app/
 ```
 
-Choose `--assets _astro` if your build uses `_astro/`. For GitHub Pages project sites, include the repository prefix in `--base-url`. The command tests the site from the runner's network location. It checks the deployed assets on the selected paths, while app-specific behavior such as Service Worker state, browser extensions, API compatibility, and routing requires browser tests.
+Choose `--assets _astro` if your build uses `_astro/`. For Angular production builds with hashed files at the browser output root, use `--preset angular` with the browser build paths. For GitHub Pages project sites, include the repository prefix in `--base-url`. The command tests the site from the runner's network location. It checks the deployed assets on the selected paths, while app-specific behavior such as Service Worker state, browser extensions, API compatibility, and routing requires browser tests.
 
 For example, the local reproduction reports an SPA fallback like this:
 

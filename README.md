@@ -23,7 +23,7 @@ AssetCarry takes **the previously deployed build** and **the new build**. It cre
 Have two builds ready: `previous-dist/` is the build you're currently serving, and `dist/` is the build you want to publish. The CLI requires Node.js 22 or newer.
 
 ```sh
-npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.4.0/assetcarry-0.4.0.tgz
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.5.0/assetcarry-0.5.0.tgz
 
 assetcarry stage --previous previous-dist --next dist --out release
 ```
@@ -38,6 +38,21 @@ assetcarry stage --previous previous-dist --previous older-dist --next dist \
 ```
 
 Here the added files can total up to 5 MiB. Identical files shared across several builds count once. If the same URL would serve different bytes across releases, fix the asset naming and build again. AssetCarry reports the conflict and refuses to stage it.
+
+### Angular application builds
+
+With Angular's application builder, production output can put hashed files such as `main-W6ECO5XM.js` and `chunk-TX3GZPNK.js` directly under `dist/<project>/browser/`. Use `--preset angular` with production builds that set `outputHashing` to `all` or `bundles`.
+
+```sh
+assetcarry check --preset angular --previous previous/browser --next dist/my-app/browser
+assetcarry stage --preset angular --previous previous/browser --next dist/my-app/browser --out release
+assetcarry verify --preset angular --build previous/browser --build dist/my-app/browser \
+  --base-url https://preview.example.com/ --expect-404 chunk-00000000.js
+```
+
+The preset selects filenames with an eight-character hash suffix. It covers JavaScript and CSS at the browser output root and fingerprinted files in the default `media/` directory. Files such as `index.html` and `ngsw-worker.js` come from the candidate build during staging. Add `--assets DIR` if your build also has an immutable asset directory. With the GitHub Action, set `preset: angular` alongside the `previous` and `next` directories.
+
+The `check` and `stage` commands also catch same-name files that acquire different bytes after a toolchain upgrade, such as the [Angular CLI debug ID and SRI case](https://github.com/angular/angular-cli/issues/34674). A conflicting URL requires a new asset name or another deployment strategy before it can be safely reused across releases.
 
 ## Verify a preview deployment
 
@@ -63,7 +78,7 @@ assetcarry verify --build previous-dist --build dist \
   --expect-404 assets/missing-canary.js
 ```
 
-`--check-cache` checks the visible `Cache-Control` response header. Selected assets must declare `immutable` and a browser `max-age` of at least `--min-max-age` seconds (default 1), without a conflicting `no-cache` or `no-store` directive. The HTML at the base URL must be revalidated or uncached. `--expect-404` accepts build-relative paths under your selected asset directories. You can repeat it to test several paths. It catches rewrites that return the app shell with HTTP 200 for a file that should be missing. These probes cover the configured URL and asset paths. CDN-specific cache headers, compression policy, and other HTML routes can be tested separately.
+`--check-cache` checks the visible `Cache-Control` response header. Selected assets must declare `immutable` and a browser `max-age` of at least `--min-max-age` seconds (default 1), without a conflicting `no-cache` or `no-store` directive. The HTML at the base URL must be revalidated or uncached. `--expect-404` accepts build-relative paths that match your asset directory or preset. You can repeat it to test several paths. It catches rewrites that return the app shell with HTTP 200 for a file that should be missing. These probes cover the configured URL and asset paths. CDN-specific cache headers, compression policy, and other HTML routes can be tested separately.
 
 ## Reproduce the failure locally
 
@@ -82,7 +97,7 @@ Make a previous **raw** production build available to the deploy job, for exampl
 ```yaml
 - name: Retain chunks from the previous deployment
   id: carry
-  uses: terryuuang/assetcarry@v0.4.0
+  uses: terryuuang/assetcarry@v0.5.0
   with:
     previous: previous-dist
     next: dist
@@ -93,7 +108,7 @@ Make a previous **raw** production build available to the deploy job, for exampl
 Pass `${{ steps.carry.outputs.output-dir }}` to the upload step. The action also sets `retained-files` and `retained-bytes`. Use a YAML multiline value for `previous` or `assets` to specify more than one directory. The action uses the GitHub runner's Node.js runtime, so it works without an npm install step. Other CI systems can use the CLI directly:
 
 ```sh
-npm exec --yes --package=https://github.com/terryuuang/assetcarry/releases/download/v0.4.0/assetcarry-0.4.0.tgz -- \
+npm exec --yes --package=https://github.com/terryuuang/assetcarry/releases/download/v0.5.0/assetcarry-0.5.0.tgz -- \
   assetcarry stage --previous previous-dist --next dist --out release --max-bytes 5242880
 # Upload release/ to your host. Archive dist/ after the deploy succeeds.
 ```

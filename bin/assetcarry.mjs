@@ -21,6 +21,7 @@ Options
   --next DIR       Candidate build directory
   --previous DIR   Previous build directory (repeat for older builds)
   --assets DIR     Immutable asset directory inside each build (repeatable, default: assets)
+  --preset NAME    Select a build layout (angular); --assets can add directories
   --max-bytes N    Block if retained files would add more than N bytes
   --out DIR        Fresh output directory with an existing parent (stage only)
   --json           Emit the versioned JSON report on stdout
@@ -64,7 +65,8 @@ async function verify(values) {
   const report = await verifyDeployment({
     baseUrl: values['base-url'],
     builds: values.build,
-    scopes: values.assets,
+    assets: values.assets,
+    preset: values.preset,
     timeoutMs: values['timeout-ms'],
     checkCache: values['check-cache'],
     minMaxAge: values['min-max-age'],
@@ -100,6 +102,7 @@ async function main() {
       previous: { type: 'string', multiple: true },
       out: { type: 'string' },
       assets: { type: 'string', multiple: true },
+      preset: { type: 'string' },
       'max-bytes': { type: 'string' },
       json: { type: 'boolean' },
       version: { type: 'boolean' },
@@ -135,6 +138,7 @@ async function main() {
     next: values.next,
     previous: values.previous,
     assets: values.assets,
+    preset: values.preset,
     maxBytes: values['max-bytes'],
   });
   const { report } = plan;

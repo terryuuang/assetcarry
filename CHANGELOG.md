@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- Add the Angular application-build preset for root-level hashed JavaScript and CSS and fingerprinted media.
+- Check, stage, and verify Angular browser builds, including root-level missing-asset probes and content conflicts at reused asset URLs.
+- Support the preset in the GitHub Action.
+
 ## 0.4.0
 
 - Probe missing asset paths with `verify --expect-404` to catch an SPA rewrite that sends HTML with HTTP 200 for nonexistent chunks.

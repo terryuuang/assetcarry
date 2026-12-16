@@ -12,13 +12,13 @@ import { gzipSync } from 'node:zlib';
 const cli = fileURLToPath(new URL('../bin/assetcarry.mjs', import.meta.url));
 const javascript = 'export const report = "here";\n';
 
-async function setup(t, builds, handle) {
+async function setup(t, builds, handle, directory = 'assets') {
   const root = await mkdtemp(path.join(os.tmpdir(), 'assetcarry-verify-'));
   t.after(() => rm(root, { recursive: true, force: true }));
   for (const [build, files] of Object.entries(builds)) {
-    await mkdir(path.join(root, build, 'assets'), { recursive: true });
+    await mkdir(path.join(root, build, directory), { recursive: true });
     for (const [file, content] of Object.entries(files)) {
-      await writeFile(path.join(root, build, 'assets', file), content);
+      await writeFile(path.join(root, build, directory, file), content);
     }
   }
 
@@ -201,4 +201,23 @@ test('rejects existing files, paths outside the asset scope, and invalid caching
     assert.match(result.stderr, /requires/);
   }
   assert.equal(hits, 0);
+});
+
+test('Angular verification checks root bundles and rejects an HTML fallback for a missing root chunk', async (t) => {
+  const run = await setup(t, { old: { 'main-ABCDEFGH.js': javascript, 'ngsw-worker.js': 'excluded' } }, (request, response) => {
+    if (request.url === '/preview/main-ABCDEFGH.js') {
+      response.writeHead(200, { 'content-type': 'text/javascript' }).end(javascript);
+    } else {
+      response.writeHead(200, { 'content-type': 'text/html' }).end('<title>SPA shell</title>');
+    }
+  }, '');
+
+  const result = await run(['--preset', 'angular', '--expect-404', 'chunk-00000000.js']);
+  assert.equal(result.status, 5, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.preset, 'angular');
+  assert.equal(report.passed, 1);
+  assert.deepEqual(report.failures, [{
+    path: 'chunk-00000000.js', httpStatus: 200, contentType: 'text/html', reason: 'html-instead-of-404',
+  }]);
 });

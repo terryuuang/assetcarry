@@ -15,10 +15,12 @@ try {
   const outputFile = process.env.GITHUB_OUTPUT;
   if (!outputFile) throw new Error('GITHUB_OUTPUT is required.');
 
+  const assets = input('assets');
   const plan = await planRelease({
     previous: pathList(input('previous')),
     next: input('next'),
-    assets: pathList(input('assets') || 'assets'),
+    assets: assets ? pathList(assets) : undefined,
+    preset: input('preset') || undefined,
     maxBytes: input('max-bytes') || undefined,
   });
   const { report } = plan;

@@ -7,6 +7,7 @@ With `--json`, AssetCarry writes one report to stdout on exit 0, 1, 3, or 4. Exi
 | `schemaVersion` | `1` for the format below. |
 | `status` | `clean`, `needs-carry`, `blocked`, or `staged`. |
 | `assets` | Selected asset directory paths. |
+| `preset` | Build preset, when supplied. |
 | `previousBuilds` | Number of previous build inputs. |
 | `candidateAssetCount` | Number of files in the candidate's selected directories. |
 | `unchanged` | Distinct selected paths whose previous content matches the candidate. A path can also appear in conflicts if another previous build disagrees. |
@@ -21,7 +22,7 @@ File paths use forward slashes and are relative to the build root. Report items 
 
 ## Deployed asset verification
 
-The `verify --json` report has `schemaVersion: 1` and `command: "verify"`. It uses exit code `0` for `verified` and `5` for `failed`. Exit code `2` still reports input or local filesystem errors on stderr.
+The `verify --json` report has `schemaVersion: 1` and `command: "verify"`. It includes `preset` when supplied. It uses exit code `0` for `verified` and `5` for `failed`. Exit code `2` still reports input or local filesystem errors on stderr.
 
 | Field | Value |
 | --- | --- |
