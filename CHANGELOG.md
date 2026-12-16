@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.0
+
+- Verify old and new build assets against a deployed preview or production URL.
+- Detect old chunks masked by a successful HTML response, wrong JavaScript or CSS MIME types, missing files, and wrong bytes.
+- Add a browser-error troubleshooting guide and a runnable demonstration of an SPA fallback hiding a broken chunk.
+
 ## 0.2.0
 
 - Stage releases directly from GitHub Actions using `terryuuang/assetcarry@v0.2.0`.

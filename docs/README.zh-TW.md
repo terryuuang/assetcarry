@@ -16,7 +16,7 @@ AssetCarry 讀取**目前線上的建置目錄**和**準備上線的建置目錄
 需要 Node.js 22 以上。
 
 ```sh
-npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.2.0/assetcarry-0.2.0.tgz
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.3.0/assetcarry-0.3.0.tgz
 assetcarry stage --previous previous-dist --next dist --out release
 ```
 
@@ -31,7 +31,7 @@ assetcarry stage --previous previous-dist --next dist --out release
 在 workflow 產生 `dist/` 並下載上一版原始建置產物之後，加入以下步驟：
 
 ```yaml
-- uses: terryuuang/assetcarry@v0.2.0
+- uses: terryuuang/assetcarry@v0.3.0
   id: carry
   with:
     previous: previous-dist
@@ -42,6 +42,15 @@ assetcarry stage --previous previous-dist --next dist --out release
 
 後續部署步驟可以直接用 `${{ steps.carry.outputs.output-dir }}` 取得要上傳的目錄。
 
+## 確認預覽站真的有送出檔案
+
+```sh
+assetcarry verify --build previous-dist --build dist \
+  --base-url https://preview.example.com/my-app/
+```
+
+如果主機找不到 `.js` 就回傳首頁，HTTP 狀態仍可能是 200。這個檢查會比對實際下載的內容，並檢查 JS 和 CSS 的 MIME 類型。有問題時會列出檔名與原因，回傳退出碼 `5`，可用來阻擋正式部署。若網站有子路徑，請一併寫進網址。瀏覽器若顯示 `Failed to fetch dynamically imported module` 或 `ChunkLoadError`，可參考[排錯指南](failed-to-fetch-dynamically-imported-module.md)。
+
 ## 重現部署前後的差異
 
 ```sh
@@ -50,6 +59,6 @@ cd assetcarry
 npm run demo
 ```
 
-範例會在本機確認直接部署新版時，舊 chunk 回傳 404。部署 AssetCarry 產出的版本後，新舊 chunk 都會回傳 200。
+範例會重現舊 chunk 回傳 404，以及主機用 HTTP 200 回傳首頁的情況。部署 AssetCarry 產出的版本後，新舊檔案都會通過驗證。
 
 [英文文件與 CI 用法](../README.md) · [MIT 授權](../LICENSE)

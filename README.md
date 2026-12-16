@@ -6,6 +6,8 @@
 
 A customer leaves your dashboard open. You deploy an update. They click **Reports** for the first time, and the tab requests yesterday’s `reports-old.js`. The new deployment only has `reports-new.js`, so the old URL returns 404 and Reports fails to open.
 
+Browsers often report this as `Failed to fetch dynamically imported module` or `ChunkLoadError`. If your single-page app host serves `index.html` for missing files, the request can even return `200 OK` with the wrong content. [Diagnose the browser error](docs/failed-to-fetch-dynamically-imported-module.md).
+
 AssetCarry takes **the previously deployed build** and **the new build**. It creates a **new folder to deploy** with today's pages and both versions of the JavaScript and CSS files your tabs may still request.
 
 | Request after deployment | Upload `dist/` as-is | Upload AssetCarry’s `release/` |
@@ -22,7 +24,7 @@ AssetCarry takes **the previously deployed build** and **the new build**. It cre
 Have two builds ready: `previous-dist/` is the build you're currently serving, and `dist/` is the build you want to publish. The CLI requires Node.js 22 or newer.
 
 ```sh
-npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.2.0/assetcarry-0.2.0.tgz
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.3.0/assetcarry-0.3.0.tgz
 
 assetcarry stage --previous previous-dist --next dist --out release
 ```
@@ -38,6 +40,19 @@ assetcarry stage --previous previous-dist --previous older-dist --next dist \
 
 Here the added files can total up to 5 MiB. Identical files shared across several builds count once. If the same URL would serve different bytes across releases, fix the asset naming and build again. AssetCarry reports the conflict and refuses to stage it.
 
+## Verify a preview deployment
+
+Upload the staged build to a preview environment, then check the old and new assets through the same URL paths the browser will use.
+
+```sh
+assetcarry verify --build previous-dist --build dist \
+  --base-url https://preview.example.com/my-app/
+```
+
+Use the site's real URL prefix, such as `/my-app/` on GitHub Pages. `verify` downloads the selected assets and compares their SHA-256 digests with the local builds. It also checks the MIME type of JavaScript and CSS. A missing file, HTML fallback, wrong MIME type, different bytes, redirect, or network failure fails the check.
+
+In GitHub Actions, run the same command after the preview deploy step, once the host marks it ready. If the CLI is not installed in the job, invoke it directly with the same release package shown [below](#deploy-from-ci). Use `--json` to capture the failing file paths and reasons in machine-readable form.
+
 ## Reproduce the failure locally
 
 ```sh
@@ -46,7 +61,7 @@ cd assetcarry
 npm run demo
 ```
 
-The demo starts a local server, loads the first build, swaps to the second build and asserts the old chunk's HTTP 404. It then stages the release and verifies HTTP 200 for both generations of chunks. The [two fixture builds](examples/) include a browser button that lazy-loads their corresponding gallery module.
+The demo starts a local server, swaps two builds, and reproduces both a 404 and a misleading 200 from an SPA fallback. It then stages the release and verifies that both generations of chunks are served with the expected bytes. The [two fixture builds](examples/) include a browser button that lazy-loads their corresponding gallery module.
 
 ## Deploy from CI
 
@@ -55,7 +70,7 @@ Make a previous **raw** production build available to the deploy job, for exampl
 ```yaml
 - name: Retain chunks from the previous deployment
   id: carry
-  uses: terryuuang/assetcarry@v0.2.0
+  uses: terryuuang/assetcarry@v0.3.0
   with:
     previous: previous-dist
     next: dist
@@ -66,7 +81,7 @@ Make a previous **raw** production build available to the deploy job, for exampl
 Pass `${{ steps.carry.outputs.output-dir }}` to the upload step. The action also sets `retained-files` and `retained-bytes`. Use a YAML multiline value for `previous` or `assets` to specify more than one directory. The action uses the GitHub runner's Node.js runtime, so it works without an npm install step. Other CI systems can use the CLI directly:
 
 ```sh
-npm exec --yes --package=https://github.com/terryuuang/assetcarry/releases/download/v0.2.0/assetcarry-0.2.0.tgz -- \
+npm exec --yes --package=https://github.com/terryuuang/assetcarry/releases/download/v0.3.0/assetcarry-0.3.0.tgz -- \
   assetcarry stage --previous previous-dist --next dist --out release --max-bytes 5242880
 # Upload release/ to your host. Archive dist/ after the deploy succeeds.
 ```
@@ -80,8 +95,9 @@ On your first deployment, upload and archive the candidate directly. For later d
 | `2` | Invalid arguments, unsupported inputs such as symlinks, or an I/O error. |
 | `3` | A path collision or different bytes at the same path. |
 | `4` | Added bytes exceed `--max-bytes`. |
+| `5` | One or more deployed assets failed `verify`. |
 
-`--json` writes a versioned report for exit codes 0, 1, 3, and 4. See the [report fields](docs/report.md) for CI integrations.
+`--json` writes a versioned report for exit codes 0, 1, 3, 4, and 5. See the [report fields](docs/report.md) for CI integrations.
 
 ## Scope
 

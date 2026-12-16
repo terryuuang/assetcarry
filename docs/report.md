@@ -18,3 +18,16 @@ With `--json`, AssetCarry writes one report to stdout on exit 0, 1, 3, or 4. Exi
 | `output` | Absolute output path, present only after a successful `stage`. |
 
 File paths use forward slashes and are relative to the build root. Report items are sorted by path. If a plan is blocked, the carry list describes the files considered for retention and no output is written.
+
+## Deployed asset verification
+
+The `verify --json` report has `schemaVersion: 1` and `command: "verify"`. It uses exit code `0` for `verified` and `5` for `failed`. Exit code `2` still reports input or local filesystem errors on stderr.
+
+| Field | Value |
+| --- | --- |
+| `status` | `verified` or `failed`. |
+| `baseUrl` | Verified HTTP or HTTPS URL, including any deployment prefix. |
+| `checked`, `passed` | Number of unique asset paths tested and number that passed. |
+| `failures` | Sorted by build-relative path. Each item has `path` and `reason`. |
+
+Failure reasons include `missing` (HTTP 404 or 410), `html-instead-of-asset` (HTML served for JS or CSS), `wrong-content-type`, `different-content`, `redirect`, `http-status`, `timeout`, and `network-error`. Failures include `httpStatus` and `contentType` where available. For content mismatches, the report supplies the two SHA-256 values, or the expected byte count and minimum received count when the response is already larger than the expected file.

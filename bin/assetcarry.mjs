@@ -2,14 +2,19 @@
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { planRelease, stage, UsageError } from '../lib/build.mjs';
+import { verifyDeployment } from '../lib/verify.mjs';
 
 const help = `AssetCarry · Keep old chunks reachable after a static deploy.
 
 Usage
   assetcarry check --next DIR --previous DIR [options]
   assetcarry stage --next DIR --previous DIR --out DIR [options]
+  assetcarry verify --build DIR --base-url URL [options]
 
 Options
+  --build DIR      Expected build directory (verify only, repeatable)
+  --base-url URL   Deployed site, including any URL prefix (verify only)
+  --timeout-ms N   Timeout for each HTTP request (verify only, default: 10000)
   --next DIR       Candidate build directory
   --previous DIR   Previous build directory (repeat for older builds)
   --assets DIR     Immutable asset directory inside each build (repeatable, default: assets)
@@ -20,7 +25,7 @@ Options
   --help           Show this help
 
 Exit codes: 0 success, 1 files need carrying (check only), 2 usage or I/O error,
-3 conflicting paths or bytes, 4 retention budget exceeded.
+3 conflicting paths or bytes, 4 retention budget exceeded, 5 deployed assets failed verification.
 `;
 
 function printReport(report, json) {
@@ -46,10 +51,39 @@ function printReport(report, json) {
   if (report.status === 'blocked') console.log('Resolve the reported conflicts or budget limit before staging.');
 }
 
+async function verify(values) {
+  if (!values.build?.length || values.build.includes('') || !values['base-url']) {
+    throw new UsageError('Pass --build DIR and --base-url URL to verify.');
+  }
+  if (['next', 'previous', 'out', 'max-bytes'].some((key) => values[key] !== undefined)) {
+    throw new UsageError('Use verify with --build, --base-url, --assets, --timeout-ms, or --json.');
+  }
+  const report = await verifyDeployment({
+    baseUrl: values['base-url'],
+    builds: values.build,
+    scopes: values.assets,
+    timeoutMs: values['timeout-ms'],
+  });
+  if (values.json) {
+    console.log(JSON.stringify(report, null, 2));
+  } else {
+    console.log(`${report.passed}/${report.checked} asset(s) verified at ${report.baseUrl}`);
+    for (const failure of report.failures) {
+      const { path, httpStatus, contentType, reason } = failure;
+      const response = httpStatus ? ` (HTTP ${httpStatus}${contentType ? ` ${JSON.stringify(contentType)}` : ''})` : '';
+      console.log(`  ! ${JSON.stringify(path)}: ${reason}${response}`);
+    }
+  }
+  return report.failures.length ? 5 : 0;
+}
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
+      build: { type: 'string', multiple: true },
+      'base-url': { type: 'string' },
+      'timeout-ms': { type: 'string' },
       next: { type: 'string' },
       previous: { type: 'string', multiple: true },
       out: { type: 'string' },
@@ -71,8 +105,12 @@ async function main() {
   }
 
   const [command] = positionals;
-  if (positionals.length !== 1 || !['check', 'stage'].includes(command)) {
-    throw new UsageError('Expected either check or stage. See --help.');
+  if (positionals.length !== 1 || !['check', 'stage', 'verify'].includes(command)) {
+    throw new UsageError('Expected check, stage, or verify. See --help.');
+  }
+  if (command === 'verify') return verify(values);
+  if (['build', 'base-url', 'timeout-ms'].some((key) => values[key] !== undefined)) {
+    throw new UsageError('--build, --base-url, and --timeout-ms apply only to verify.');
   }
   if (!values.next || !values.previous?.length || values.previous.includes('')) {
     throw new UsageError('Pass --next DIR and at least one --previous DIR.');

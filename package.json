@@ -1,7 +1,7 @@
 {
   "name": "assetcarry",
-  "version": "0.2.0",
-  "description": "Keep old JavaScript and CSS chunks reachable across static deploys.",
+  "version": "0.3.0",
+  "description": "Diagnose ChunkLoadError and failed dynamic imports after deploy. Retain and verify JavaScript and CSS assets.",
   "license": "MIT",
   "type": "module",
   "bin": {
@@ -27,11 +27,19 @@
   },
   "homepage": "https://github.com/terryuuang/assetcarry#readme",
   "keywords": [
-    "static-site",
     "deployment",
-    "vite",
     "version-skew",
-    "cache-busting",
-    "cdn"
+    "chunk-load-error",
+    "dynamic-import",
+    "vite",
+    "astro",
+    "webpack",
+    "cloudflare-pages",
+    "github-pages",
+    "github-actions",
+    "cdn",
+    "static-site",
+    "spa",
+    "smoke-test"
   ]
 }
