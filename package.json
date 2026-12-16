@@ -1,0 +1,37 @@
+{
+  "name": "assetcarry",
+  "version": "0.1.0",
+  "description": "Keep old JavaScript and CSS chunks reachable across static deploys.",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "assetcarry": "./bin/assetcarry.mjs"
+  },
+  "files": [
+    "bin/",
+    "lib/"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node examples/demo.mjs"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/terryuuang/assetcarry.git"
+  },
+  "bugs": {
+    "url": "https://github.com/terryuuang/assetcarry/issues"
+  },
+  "homepage": "https://github.com/terryuuang/assetcarry#readme",
+  "keywords": [
+    "static-site",
+    "deployment",
+    "vite",
+    "version-skew",
+    "cache-busting",
+    "cdn"
+  ]
+}

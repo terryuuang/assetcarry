@@ -1,0 +1,17 @@
+name: Bug report
+description: Report unexpected behavior with a reproducible case.
+labels: [bug]
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: AssetCarry version, Node version, and operating system
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Share the command, expected and actual behavior, and a minimal public example or redacted file tree.
+    validations:
+      required: true

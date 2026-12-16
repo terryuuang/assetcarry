@@ -1,0 +1,76 @@
+# AssetCarry
+
+**Keep old JavaScript and CSS chunks reachable after a static deploy.**
+
+[![CI](https://github.com/terryuuang/assetcarry/actions/workflows/ci.yml/badge.svg)](https://github.com/terryuuang/assetcarry/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/terryuuang/assetcarry)](https://github.com/terryuuang/assetcarry/releases/latest)
+[![MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+[繁體中文](docs/README.zh-TW.md)
+
+An open browser tab still knows yesterday's chunk URL. If today's deployment drops that file, a lazy-loaded route can fail the first time a user opens it. AssetCarry compares two static build directories and stages a deployable build that serves the new HTML alongside the old chunks. It runs locally, with zero npm dependencies and no changes to your app or hosting configuration.
+
+```text
+                              Deploy next/     Deploy release/
+Old tab → gallery-8a17c2.js        404                200
+New tab → gallery-c863a4.js        200                200
+```
+
+## Quick start
+
+Requires Node.js 22 or newer. Run the CLI from the versioned [GitHub release package](https://github.com/terryuuang/assetcarry/releases/tag/v0.1.0).
+
+```sh
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.1.0/assetcarry-0.1.0.tgz
+
+assetcarry check --previous previous-dist --next dist
+assetcarry stage --previous previous-dist --next dist --out release
+```
+
+`check` lists the old asset paths that would disappear. Exit code 1 reports paths you can carry. `stage` copies the candidate and the retained assets into a fresh directory. Deploy **`release/`**. Keep the original **`dist/`** from each successful deployment as your next comparison input, so old assets age out when you stop including that build.
+
+Pass `--assets _astro` for content-hashed assets under `_astro/`, or repeat it for several directories. The default is `assets/`, which matches a typical Vite build. Use directory paths relative to the build root and omit trailing slashes. Select directories containing immutable, cache-busted assets, including lazy chunks. Paths outside those directories always come from the candidate.
+
+```sh
+assetcarry stage --previous previous-dist --previous older-dist --next dist \
+  --assets assets --max-bytes 5242880 --out release --json
+```
+
+Here the added files can total up to 5 MiB. Identical files shared across several builds count once. If the same URL would serve different bytes across releases, fix the asset naming and build again. AssetCarry reports the conflict and refuses to stage it.
+
+## Reproduce the failure locally
+
+```sh
+git clone https://github.com/terryuuang/assetcarry.git
+cd assetcarry
+npm run demo
+```
+
+The demo starts a local server, loads the first build, swaps to the second build and asserts the old chunk's HTTP 404. It then stages the release and verifies HTTP 200 for both generations of chunks. The [two fixture builds](examples/) include a browser button that lazy-loads their corresponding gallery module.
+
+## Deploy from CI
+
+Make a previous **raw** production build available to the deploy job, for example by extracting an artifact stored by your most recent successful production deploy. After building your candidate, run the staging step before your usual upload.
+
+```sh
+npm exec --yes --package=https://github.com/terryuuang/assetcarry/releases/download/v0.1.0/assetcarry-0.1.0.tgz -- \
+  assetcarry stage --previous previous-dist --next dist --out release --max-bytes 5242880
+# Upload release/ to your host. Archive dist/ after the deploy succeeds.
+```
+
+On your first deployment, upload and archive the candidate directly. For later deploys, the output directory must be fresh and outside the source builds. Keep inputs fixed throughout the command, and upload the output only after the command succeeds.
+
+| Exit code | Meaning |
+| --- | --- |
+| `0` | The selected previous assets are already present, or staging succeeded. |
+| `1` | `check` found old asset paths to retain. |
+| `2` | Invalid arguments, unsupported inputs such as symlinks, or an I/O error. |
+| `3` | A path collision or different bytes at the same path. |
+| `4` | Added bytes exceed `--max-bytes`. |
+
+`--json` writes a versioned report for exit codes 0, 1, 3, and 4. See the [report fields](docs/report.md) for CI integrations.
+
+## Scope
+
+AssetCarry works with complete local build trees and keeps existing asset URLs. It compares files in the selected directories, regardless of whether a particular chunk is currently in use. It assumes each build is deployed at the same URL prefix and the host serves the contents of the staged directory. Changes to URL prefixes, CDN cache rules, offline behavior, or API compatibility require separate handling. Retain as many original builds as your open-tab and cache window needs. For background, see [Cloudflare's guide to version skew](https://developers.cloudflare.com/workers/versions-and-deployments/version-skew/).
+
+See [CONTRIBUTING](CONTRIBUTING.md) to run the tests or share a deployment scenario. [MIT License](LICENSE).

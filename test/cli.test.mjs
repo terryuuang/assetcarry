@@ -1,0 +1,164 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const cli = fileURLToPath(new URL('../bin/assetcarry.mjs', import.meta.url));
+
+async function fixture(t, builds) {
+  const root = await mkdtemp(path.join(os.tmpdir(), 'assetcarry-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  for (const [build, files] of Object.entries(builds)) {
+    await mkdir(path.join(root, build));
+    for (const [file, content] of Object.entries(files)) {
+      const destination = path.join(root, build, file);
+      await mkdir(path.dirname(destination), { recursive: true });
+      await writeFile(destination, content);
+    }
+  }
+  return root;
+}
+
+function run(cwd, ...args) {
+  const result = spawnSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8' });
+  if (result.error) throw result.error;
+  return result;
+}
+
+const inputs = ['--previous', 'old', '--next', 'new', '--json'];
+
+test('check lists what old tabs will lose and stage retains it alongside the candidate', async (t) => {
+  const root = await fixture(t, {
+    old: { 'index.html': 'old', 'assets/lazy-old.js': 'old chunk', 'assets/core.js': 'shared', 'sw.js': 'old SW' },
+    new: { 'index.html': 'new', 'assets/lazy-new.js': 'new chunk', 'assets/core.js': 'shared', 'sw.js': 'new SW' },
+  });
+
+  const check = run(root, 'check', ...inputs);
+  assert.equal(check.status, 1, check.stderr);
+  const report = JSON.parse(check.stdout);
+  assert.equal(report.status, 'needs-carry');
+  assert.equal(report.schemaVersion, 1);
+  assert.equal(report.candidateAssetCount, 2);
+  assert.equal(report.unchanged, 1);
+  assert.equal(report.carryBytes, 9);
+  assert.deepEqual(report.carry.map((item) => item.path), ['assets/lazy-old.js']);
+  assert.match(report.carry[0].sha256, /^[a-f0-9]{64}$/);
+
+  const stage = run(root, 'stage', ...inputs, '--out', 'release');
+  assert.equal(stage.status, 0, stage.stderr);
+  assert.equal(JSON.parse(stage.stdout).status, 'staged');
+  for (const [file, body] of Object.entries({
+    'index.html': 'new',
+    'sw.js': 'new SW',
+    'assets/lazy-old.js': 'old chunk',
+    'assets/lazy-new.js': 'new chunk',
+    'assets/core.js': 'shared',
+  })) {
+    assert.equal(await readFile(path.join(root, 'release', file), 'utf8'), body);
+  }
+  await assert.rejects(lstat(path.join(root, 'new/assets/lazy-old.js')), { code: 'ENOENT' });
+
+  const verified = run(root, 'check', '--next', 'release', '--previous', 'old', '--json');
+  assert.equal(verified.status, 0);
+  assert.equal(JSON.parse(verified.stdout).status, 'clean');
+});
+
+test('retains a shared old asset once when given multiple prior builds and custom scopes', async (t) => {
+  const root = await fixture(t, {
+    old: { 'js/a.js': 'a', 'style/a.css': 'aa', 'unselected.js': 'ignore' },
+    older: { 'js/a.js': 'a', 'js/b.js': 'b' },
+    new: { 'index.html': 'new' },
+  });
+
+  const check = run(root, 'check', ...inputs, '--previous', 'older', '--assets', 'style', '--assets', 'js', '--max-bytes', '4');
+  assert.equal(check.status, 1, check.stderr);
+  const report = JSON.parse(check.stdout);
+  assert.equal(report.previousBuilds, 2);
+  assert.equal(report.carryBytes, 4);
+  assert.deepEqual(report.carry.map((entry) => entry.path), ['js/a.js', 'js/b.js', 'style/a.css']);
+});
+
+test('reports byte conflicts in candidate and prior builds without creating output', async (t) => {
+  const root = await fixture(t, {
+    old: { 'assets/live.js': 'abc', 'assets/legacy.js': 'a' },
+    older: { 'assets/legacy.js': 'b' },
+    new: { 'assets/live.js': 'xyz' },
+  });
+  const result = run(root, 'stage', ...inputs, '--previous', 'older', '--out', 'release');
+  assert.equal(result.status, 3, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).conflicts, [
+    { path: 'assets/legacy.js', reason: 'different-content' },
+    { path: 'assets/live.js', reason: 'different-content' },
+  ]);
+  await assert.rejects(lstat(path.join(root, 'release')), { code: 'ENOENT' });
+});
+
+test('blocks file-to-directory and case collisions on all filesystems', async (t) => {
+  const root = await fixture(t, {
+    old: { 'assets/gallery/picture.png': 'picture', 'assets/Styles/theme.css': 'white' },
+    new: { 'assets/gallery': 'plain file', 'assets/styles/page.css': 'blue' },
+  });
+  const result = run(root, 'check', ...inputs);
+  assert.equal(result.status, 3, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).conflicts, [
+    { path: 'assets/Styles/theme.css', reason: 'path-collision', against: 'assets/styles' },
+    { path: 'assets/gallery/picture.png', reason: 'path-collision', against: 'assets/gallery' },
+  ]);
+});
+
+test('respects the exact retention budget and blocks an over-budget stage', async (t) => {
+  const root = await fixture(t, { old: { 'assets/a.js': 'one' }, new: {} });
+  const blocked = run(root, 'stage', ...inputs, '--max-bytes', '2', '--out', 'release');
+  assert.equal(blocked.status, 4, blocked.stderr);
+  assert.equal(JSON.parse(blocked.stdout).overBudget, true);
+  await assert.rejects(lstat(path.join(root, 'release')), { code: 'ENOENT' });
+
+  assert.equal(run(root, 'stage', ...inputs, '--max-bytes', '3', '--out', 'release').status, 0);
+});
+
+test('rejects missing or wrong asset scopes and option typos', async (t) => {
+  const root = await fixture(t, { old: { 'assets/a.js': 'one' }, new: {} });
+  for (const args of [['--assets', 'wrong'], ['--assets', '../assets'], ['--max-bytes', ''], ['--unknown']]) {
+    const result = run(root, 'check', ...inputs, ...args);
+    assert.equal(result.status, 2);
+    assert.equal(result.stdout, '');
+    assert.match(result.stderr, /^assetcarry:/);
+  }
+});
+
+test('rejects output inside a source or on top of an existing directory', async (t) => {
+  const root = await fixture(t, {
+    old: { 'assets/a.js': 'original' },
+    new: {},
+    release: { 'keep.txt': 'keep' },
+  });
+  const source = run(root, 'stage', ...inputs, '--out', 'new/inside');
+  assert.equal(source.status, 2);
+  assert.match(source.stderr, /outside all input builds/);
+  const existing = run(root, 'stage', ...inputs, '--out', 'release');
+  assert.equal(existing.status, 2);
+  assert.match(existing.stderr, /already exists/);
+  assert.equal(await readFile(path.join(root, 'release/keep.txt'), 'utf8'), 'keep');
+});
+
+test('rejects symbolic links in candidate or selected history', { skip: process.platform === 'win32' }, async (t) => {
+  const root = await fixture(t, { old: { 'assets/a.js': 'one' }, new: {} });
+  await symlink(path.join(root, 'old/assets/a.js'), path.join(root, 'new/link.js'));
+  const result = run(root, 'stage', ...inputs, '--out', 'release');
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /regular file or directory/);
+  await assert.rejects(lstat(path.join(root, 'release')), { code: 'ENOENT' });
+});
+
+test('keeps empty and binary files using byte counts rather than character counts', async (t) => {
+  const data = Buffer.from([0, 255, 128, 42]);
+  const root = await fixture(t, { old: { 'assets/a.bin': data, 'assets/b.bin': '' }, new: {} });
+  const staged = run(root, 'stage', ...inputs, '--out', 'release');
+  assert.equal(staged.status, 0, staged.stderr);
+  assert.equal(JSON.parse(staged.stdout).carryBytes, 4);
+  assert.deepEqual(await readFile(path.join(root, 'release/assets/a.bin')), data);
+  assert.equal((await readFile(path.join(root, 'release/assets/b.bin'))).length, 0);
+});

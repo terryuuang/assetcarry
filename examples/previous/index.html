@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AssetCarry demo | Build 1</title>
+<h1>AssetCarry demo · Build 1</h1>
+<button type="button">Load gallery</button>
+<p role="status">Gallery waiting to load.</p>
+<script type="module">
+  const status = document.querySelector('[role="status"]');
+  document.querySelector('button').addEventListener('click', async () => {
+    try {
+      const { gallery } = await import('./assets/gallery-8a17c2.js');
+      status.textContent = gallery;
+    } catch {
+      status.textContent = 'Gallery failed to load. This tab still points to the original chunk URL.';
+    }
+  });
+</script>
+</html>
