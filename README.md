@@ -4,16 +4,13 @@
 
 **網站更新後，讓沒重新整理的舊分頁也能繼續用。** [繁體中文說明](docs/README.zh-TW.md)
 
+![An old tab requests reports-v1.js. Uploading dist alone returns 404 or fallback HTML. Uploading the AssetCarry release returns the original JavaScript, so Reports opens without a reload.](docs/images/deploy-flow-en.png)
+
 A customer leaves your dashboard open. You deploy an update. They click **Reports** for the first time, and the tab requests yesterday’s `reports-old.js`. The new deployment only has `reports-new.js`, so the old URL returns 404 and Reports fails to open.
 
 Browsers often report this as `Failed to fetch dynamically imported module` or `ChunkLoadError`. If your single-page app host serves `index.html` for missing files, the request can even return `200 OK` with the wrong content. [Diagnose the browser error](docs/failed-to-fetch-dynamically-imported-module.md).
 
 AssetCarry takes **the previously deployed build** and **the new build**. It creates a **new folder to deploy** with today's pages and both versions of the JavaScript and CSS files your tabs may still request.
-
-| Request after deployment | Upload `dist/` as-is | Upload AssetCarry’s `release/` |
-| --- | --- | --- |
-| Old tab requests `reports-old.js` | 404 | 200 |
-| New tab requests `reports-new.js` | 200 | 200 |
 
 [![CI](https://github.com/terryuuang/assetcarry/actions/workflows/ci.yml/badge.svg)](https://github.com/terryuuang/assetcarry/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/terryuuang/assetcarry)](https://github.com/terryuuang/assetcarry/releases/latest)
