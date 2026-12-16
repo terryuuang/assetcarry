@@ -2,11 +2,15 @@
 
 **網站更新後，讓沒重新整理的舊分頁也能繼續用。**
 
-![舊分頁請求 reports-v1.js。直接部署新版會回傳 404 或首頁 HTML。部署 AssetCarry 的產物後，舊網址會回傳原本的 JavaScript，報表不用重新整理就能打開。](images/deploy-flow-zh-tw.png)
+[English README](../README.md)
 
 假設客戶一直開著你的後台。你更新了網站，他這時才第一次點「報表」。舊分頁還記得舊版檔名 `reports-old.js`，但你剛上傳的新版只包含 `reports-new.js`，所以舊分頁收到 404，打不開報表。
 
 AssetCarry 讀取**目前線上的建置目錄**和**準備上線的建置目錄**，另外產生一個 `release/`。裡面有新版頁面，也保留舊分頁可能還會請求的 JavaScript 和 CSS。把 `release/` 上傳到你的靜態網站主機即可。
+
+![本機部署測試的實際輸出。舊版檔案先回傳 404，套用首頁 fallback 後回傳 200 和 HTML。部署 AssetCarry 產物後，新、舊兩版檔案均通過驗證。](images/deployment-demo.png)
+
+*畫面來自[本機部署測試](#重現部署前後的差異)的實際輸出。*
 
 ## 快速開始
 
