@@ -162,3 +162,28 @@ test('keeps empty and binary files using byte counts rather than character count
   assert.deepEqual(await readFile(path.join(root, 'release/assets/a.bin')), data);
   assert.equal((await readFile(path.join(root, 'release/assets/b.bin'))).length, 0);
 });
+
+test('GitHub Action fails without deploy output when retention exceeds its budget', async (t) => {
+  const root = await fixture(t, { old: { 'assets/a.js': 'one' }, new: {} });
+  const action = fileURLToPath(new URL('../action.mjs', import.meta.url));
+  const outputFile = path.join(root, 'github-output.txt');
+  await writeFile(outputFile, '');
+  const result = spawnSync(process.execPath, [action], {
+    cwd: root,
+    encoding: 'utf8',
+    env: {
+      ...process.env,
+      GITHUB_OUTPUT: outputFile,
+      INPUT_PREVIOUS: 'old',
+      INPUT_NEXT: 'new',
+      INPUT_OUT: 'release',
+      INPUT_ASSETS: 'assets',
+      'INPUT_MAX-BYTES': '2',
+    },
+  });
+  if (result.error) throw result.error;
+  assert.equal(result.status, 1);
+  assert.equal(JSON.parse(result.stderr).overBudget, true);
+  assert.equal(await readFile(outputFile, 'utf8'), '');
+  await assert.rejects(lstat(path.join(root, 'release')), { code: 'ENOENT' });
+});

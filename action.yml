@@ -1,0 +1,34 @@
+name: AssetCarry
+description: Stage a static deployment that keeps old JavaScript and CSS chunks reachable.
+author: Terry Wang
+branding:
+  icon: package
+  color: blue
+inputs:
+  previous:
+    description: Previous raw build directories, one path per line.
+    required: true
+  next:
+    description: Path to the candidate build.
+    required: true
+  out:
+    description: Fresh output path. Its parent must already exist.
+    required: false
+    default: release
+  assets:
+    description: Paths of immutable asset directories inside each build, one per line.
+    required: false
+    default: assets
+  max-bytes:
+    description: Optional byte limit for newly retained files.
+    required: false
+outputs:
+  output-dir:
+    description: The path to the staged build, as supplied in out.
+  retained-files:
+    description: Number of old files added to the candidate.
+  retained-bytes:
+    description: Total size of the old files added to the candidate.
+runs:
+  using: node24
+  main: action.mjs

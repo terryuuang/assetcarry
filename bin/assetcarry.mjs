@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
-import { compare, inventory, stage, UsageError, validateScopes } from '../lib/build.mjs';
+import { planRelease, stage, UsageError } from '../lib/build.mjs';
 
 const help = `AssetCarry · Keep old chunks reachable after a static deploy.
 
@@ -81,24 +81,15 @@ async function main() {
     throw new UsageError('--out DIR is required for stage and only accepted by stage.');
   }
 
-  const scopes = [...new Set(values.assets ?? ['assets'])].sort();
-  validateScopes(scopes);
-  let maxBytes = null;
-  if (values['max-bytes'] !== undefined) {
-    maxBytes = Number(values['max-bytes']);
-    if (!/^\d+$/.test(values['max-bytes']) || !Number.isSafeInteger(maxBytes)) {
-      throw new UsageError('--max-bytes requires a non-negative safe integer.');
-    }
-  }
-
-  const next = await inventory(values.next, scopes);
-  const previous = [];
-  for (const directory of values.previous) previous.push(await inventory(directory, scopes));
-  const plan = await compare(next, previous, scopes, maxBytes);
+  const plan = await planRelease({
+    next: values.next,
+    previous: values.previous,
+    assets: values.assets,
+    maxBytes: values['max-bytes'],
+  });
   const { report } = plan;
   if (command === 'stage' && report.status !== 'blocked') {
-    const roots = [next, ...previous].map(({ absolute }) => absolute);
-    report.output = await stage(plan, values.out, roots);
+    report.output = await stage(plan, values.out);
     report.status = 'staged';
   }
   printReport(report, values.json);

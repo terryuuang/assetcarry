@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+- Stage releases directly from GitHub Actions using `terryuuang/assetcarry@v0.2.0`.
+- Give deployment steps the staged directory, retained file count, and retained bytes as outputs.
+- Exercise the action itself on Linux, macOS, and Windows in CI.
+
 ## 0.1.0
 
 - Compare a candidate static build against one or more production builds.

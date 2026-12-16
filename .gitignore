@@ -1,4 +1,5 @@
 node_modules/
 *.tgz
 /release/
+/release with spaces/
 /assetcarry-demo/

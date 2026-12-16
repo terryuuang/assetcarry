@@ -17,10 +17,10 @@ New tab → gallery-c863a4.js        200                200
 
 ## Quick start
 
-Requires Node.js 22 or newer. Run the CLI from the versioned [GitHub release package](https://github.com/terryuuang/assetcarry/releases/tag/v0.1.0).
+Requires Node.js 22 or newer. Run the CLI from the versioned [GitHub release package](https://github.com/terryuuang/assetcarry/releases/tag/v0.2.0).
 
 ```sh
-npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.1.0/assetcarry-0.1.0.tgz
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.2.0/assetcarry-0.2.0.tgz
 
 assetcarry check --previous previous-dist --next dist
 assetcarry stage --previous previous-dist --next dist --out release
@@ -49,10 +49,23 @@ The demo starts a local server, loads the first build, swaps to the second build
 
 ## Deploy from CI
 
-Make a previous **raw** production build available to the deploy job, for example by extracting an artifact stored by your most recent successful production deploy. After building your candidate, run the staging step before your usual upload.
+Make a previous **raw** production build available to the deploy job, for example by extracting an artifact stored by your most recent successful production deploy. After building your candidate, add the AssetCarry Action before your usual upload.
+
+```yaml
+- name: Retain chunks from the previous deployment
+  id: carry
+  uses: terryuuang/assetcarry@v0.2.0
+  with:
+    previous: previous-dist
+    next: dist
+    out: release
+    max-bytes: '5242880'
+```
+
+Pass `${{ steps.carry.outputs.output-dir }}` to the upload step. The action also sets `retained-files` and `retained-bytes`. Use a YAML multiline value for `previous` or `assets` to specify more than one directory. The action uses the GitHub runner's Node.js runtime, so it works without an npm install step. Other CI systems can use the CLI directly:
 
 ```sh
-npm exec --yes --package=https://github.com/terryuuang/assetcarry/releases/download/v0.1.0/assetcarry-0.1.0.tgz -- \
+npm exec --yes --package=https://github.com/terryuuang/assetcarry/releases/download/v0.2.0/assetcarry-0.2.0.tgz -- \
   assetcarry stage --previous previous-dist --next dist --out release --max-bytes 5242880
 # Upload release/ to your host. Archive dist/ after the deploy succeeds.
 ```

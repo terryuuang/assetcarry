@@ -29,3 +29,19 @@ jobs:
       - run: npm test
       - run: npm run demo
       - run: npm pack --dry-run
+      - name: Stage a static site with the GitHub Action
+        id: assetcarry
+        uses: ./
+        with:
+          previous: |
+            examples/previous
+            examples/next
+          next: examples/next
+          out: release with spaces
+          max-bytes: '1024'
+      - name: Verify the action outputs and both generations of assets
+        env:
+          STAGED_DIR: ${{ steps.assetcarry.outputs.output-dir }}
+          RETAINED_FILES: ${{ steps.assetcarry.outputs.retained-files }}
+          RETAINED_BYTES: ${{ steps.assetcarry.outputs.retained-bytes }}
+        run: node .github/workflows/verify-staged.mjs
