@@ -203,6 +203,50 @@ test('rejects existing files, paths outside the asset scope, and invalid caching
   assert.equal(hits, 0);
 });
 
+test('maps 410 and server errors to documented reasons and rejects invalid timeouts', async (t) => {
+  const run = await setup(t, { old: { 'gone.js': javascript, 'err.js': javascript } }, (request, response) => {
+    if (request.url.endsWith('/gone.js')) response.writeHead(410).end();
+    else response.writeHead(500).end('busy');
+  });
+  const result = await run();
+  assert.equal(result.status, 5, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).failures.map(({ path, reason, httpStatus }) => [path, reason, httpStatus]), [
+    ['assets/err.js', 'http-status', 500],
+    ['assets/gone.js', 'missing', 410],
+  ]);
+  for (const value of ['0', '1.5', 'abc', '2147483648']) {
+    const invalid = await run(['--timeout-ms', value]);
+    assert.equal(invalid.status, 2);
+    assert.match(invalid.stderr, /--timeout-ms requires an integer from 1 to 2147483647/);
+  }
+});
+
+test('reports a network failure when the connection dies mid-body', async (t) => {
+  const run = await setup(t, { old: { 'half.js': javascript } }, (_request, response) => {
+    response.writeHead(200, { 'content-type': 'text/javascript' });
+    response.write(javascript.slice(0, 8));
+    setTimeout(() => response.destroy(), 50);
+  });
+  const result = await run();
+  assert.equal(result.status, 5, result.stderr);
+  const failure = JSON.parse(result.stdout).failures[0];
+  assert.equal(failure.reason, 'network-error');
+  assert.equal(failure.httpStatus, 200);
+});
+
+test('stops reading early and reports byte bounds when the response is already larger', async (t) => {
+  const run = await setup(t, { old: { 'large.js': javascript } }, (_request, response) => {
+    response.writeHead(200, { 'content-type': 'text/javascript' }).end(javascript + 'x'.repeat(4096));
+  });
+  const result = await run();
+  assert.equal(result.status, 5, result.stderr);
+  const [failure] = JSON.parse(result.stdout).failures;
+  assert.equal(failure.reason, 'different-content');
+  assert.equal(failure.expectedBytes, Buffer.byteLength(javascript));
+  assert.ok(failure.receivedAtLeastBytes > Buffer.byteLength(javascript), JSON.stringify(failure));
+  assert.equal(failure.actualSha256, undefined);
+});
+
 test('Angular verification checks root bundles and rejects an HTML fallback for a missing root chunk', async (t) => {
   const run = await setup(t, { old: { 'main-ABCDEFGH.js': javascript, 'ngsw-worker.js': 'excluded' } }, (request, response) => {
     if (request.url === '/preview/main-ABCDEFGH.js') {
