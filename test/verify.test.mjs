@@ -163,6 +163,28 @@ test('catches combined asset cache rules, cached HTML, and a missing asset maske
   assert.equal(report.failures[1].minMaxAge, 31536000);
 });
 
+test('accepts flag directives repeated across header lines but keeps repeated max-age strict', async (t) => {
+  const run = await setup(t, { old: { 'good.js': javascript, 'repeated-age.js': javascript } }, (request, response) => {
+    if (request.url === '/preview/') {
+      response.writeHead(200, { 'content-type': 'text/html', 'cache-control': ['no-store', 'no-store'] }).end('<title>SPA</title>');
+    } else if (request.url === '/preview/assets/good.js') {
+      response.writeHead(200, { 'content-type': 'application/javascript', 'cache-control': ['public, max-age=31536000', 'immutable, immutable'] }).end(javascript);
+    } else if (request.url === '/preview/assets/repeated-age.js') {
+      response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': ['public, immutable, max-age=31536000', 'max-age=60'] }).end(javascript);
+    } else {
+      response.writeHead(404).end();
+    }
+  });
+  const result = await run(['--check-cache', '--min-max-age', '31536000']);
+  assert.equal(result.status, 5, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.equal(report.passed, 1);
+  assert.deepEqual(report.probes, { checked: 1, passed: 1 });
+  assert.deepEqual(report.failures.map(({ path, reason }) => [path, reason]), [
+    ['assets/repeated-age.js', 'asset-cache-policy'],
+  ]);
+});
+
 test('accepts revalidated HTML, immutable assets and separate 404s under a URL prefix', async (t) => {
   const run = await setup(t, { old: { 'good.js': javascript } }, (request, response) => {
     if (request.url === '/preview/') {
