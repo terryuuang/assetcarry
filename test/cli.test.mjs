@@ -159,6 +159,9 @@ test('rejects output inside a source or on top of an existing directory', async 
   const existing = run(root, 'stage', ...inputs, '--out', 'release');
   assert.equal(existing.status, 2);
   assert.match(existing.stderr, /already exists/);
+  const missingParent = run(root, 'stage', ...inputs, '--out', 'no-such-parent/release');
+  assert.equal(missingParent.status, 2);
+  assert.match(missingParent.stderr, /--out parent directory does not exist: .*no-such-parent/);
   assert.equal(await readFile(path.join(root, 'release/keep.txt'), 'utf8'), 'keep');
 });
 
