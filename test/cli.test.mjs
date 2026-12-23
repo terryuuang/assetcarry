@@ -129,6 +129,24 @@ test('rejects missing or wrong asset scopes and option typos', async (t) => {
   }
 });
 
+test('rejects a single-value option given more than once', async (t) => {
+  const root = await fixture(t, { old: { 'assets/a.js': 'one' }, new: { 'assets/b.js': 'two' } });
+  for (const args of [
+    ['check', '--previous', 'old', '--next', 'new', '--next', 'old'],
+    ['stage', '--previous', 'old', '--next', 'new', '--out', 'first', '--out', 'second'],
+    ['check', '--previous', 'old', '--next', 'new', '--max-bytes', '10', '--max-bytes', '20'],
+    ['check', '--previous', 'old', '--next', 'new', '--preset', 'angular', '--preset', 'angular'],
+    ['verify', '--build', 'new', '--base-url', 'http://127.0.0.1:9/', '--base-url', 'http://127.0.0.1:8/'],
+  ]) {
+    const result = run(root, ...args);
+    assert.equal(result.status, 2, result.stderr);
+    assert.match(result.stderr, /^assetcarry: --.* may only be given once\./);
+  }
+  for (const untouched of ['first', 'second']) {
+    await assert.rejects(lstat(path.join(root, untouched)), { code: 'ENOENT' });
+  }
+});
+
 test('rejects output inside a source or on top of an existing directory', async (t) => {
   const root = await fixture(t, {
     old: { 'assets/a.js': 'original' },

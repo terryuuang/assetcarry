@@ -88,22 +88,26 @@ async function verify(values) {
   return report.failures.length ? 5 : 0;
 }
 
+// Options that intentionally accept repeated flags. Every other string
+// option accepts exactly one value and must not silently keep the last one.
+const repeatableOptions = new Set(['build', 'previous', 'assets', 'expect-404']);
+
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
     options: {
       build: { type: 'string', multiple: true },
-      'base-url': { type: 'string' },
-      'timeout-ms': { type: 'string' },
+      'base-url': { type: 'string', multiple: true },
+      'timeout-ms': { type: 'string', multiple: true },
       'check-cache': { type: 'boolean' },
-      'min-max-age': { type: 'string' },
+      'min-max-age': { type: 'string', multiple: true },
       'expect-404': { type: 'string', multiple: true },
-      next: { type: 'string' },
+      next: { type: 'string', multiple: true },
       previous: { type: 'string', multiple: true },
-      out: { type: 'string' },
+      out: { type: 'string', multiple: true },
       assets: { type: 'string', multiple: true },
-      preset: { type: 'string' },
-      'max-bytes': { type: 'string' },
+      preset: { type: 'string', multiple: true },
+      'max-bytes': { type: 'string', multiple: true },
       json: { type: 'boolean' },
       version: { type: 'boolean' },
       help: { type: 'boolean', short: 'h' },
@@ -122,6 +126,11 @@ async function main() {
   const [command] = positionals;
   if (positionals.length !== 1 || !['check', 'stage', 'verify'].includes(command)) {
     throw new UsageError('Expected check, stage, or verify. See --help.');
+  }
+  for (const [name, items] of Object.entries(values)) {
+    if (!Array.isArray(items) || repeatableOptions.has(name)) continue;
+    if (items.length > 1) throw new UsageError(`--${name} may only be given once.`);
+    values[name] = items[0];
   }
   if (command === 'verify') return verify(values);
   if (['build', 'base-url', 'timeout-ms', 'check-cache', 'min-max-age', 'expect-404'].some((key) => values[key] !== undefined)) {
