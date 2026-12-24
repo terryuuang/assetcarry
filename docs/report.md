@@ -1,6 +1,6 @@
 # JSON report
 
-With `--json`, AssetCarry writes one report to stdout on exit 0, 1, 3, or 4. Exit 2 emits a diagnostic to stderr. Use the exit status to control the deployment and the report to explain the result.
+With `--json`, AssetCarry writes one report to stdout on exit 0, 1, 3, 4, or 5. Exit 2 emits a diagnostic to stderr. Use the exit status to control the deployment and the report to explain the result.
 
 | Field | Value |
 | --- | --- |
