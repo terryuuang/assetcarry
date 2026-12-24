@@ -17,7 +17,7 @@ Find the failing request in the browser's Network tab. The response helps distin
 Keep the raw build that was deployed previously and the raw build you are about to deploy. Stage both generations with AssetCarry, upload the result to your preview host, and then verify the deployment.
 
 ```sh
-npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.5.0/assetcarry-0.5.0.tgz
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.5.1/assetcarry-0.5.1.tgz
 
 assetcarry stage --previous previous-dist --next dist --out release
 # Upload release/ to your preview host before running verify.

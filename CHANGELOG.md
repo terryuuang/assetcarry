@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.1
+
+- Reject repeated single-value CLI options with a usage error.
+- Interpret repeated flag-style Cache-Control directives consistently across HTTP header lines.
+- Report a missing parent directory for `--out` as a usage error.
+- Expand regression coverage for HTTP status and connection failures, timeout validation, response byte bounds, asset/HTML caching policy, and seeded staging invariants.
+- Clarify that verify failures (exit code 5) still emit a JSON report.
+
 ## 0.5.0
 
 - Add the Angular application-build preset for root-level hashed JavaScript and CSS and fingerprinted media.

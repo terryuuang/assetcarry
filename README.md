@@ -20,10 +20,12 @@ AssetCarry takes **the previously deployed build** and **the new build**. It cre
 
 ## Quick start
 
+Version 0.5.1 improves CLI input validation, repeated cache directives, and error reporting for missing output parents. See the [changelog](CHANGELOG.md) for regression coverage.
+
 Have two builds ready: `previous-dist/` is the build you're currently serving, and `dist/` is the build you want to publish. The CLI requires Node.js 22 or newer.
 
 ```sh
-npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.5.0/assetcarry-0.5.0.tgz
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.5.1/assetcarry-0.5.1.tgz
 
 assetcarry stage --previous previous-dist --next dist --out release
 ```
@@ -101,7 +103,7 @@ Make a previous **raw** production build available to the deploy job, for exampl
 ```yaml
 - name: Retain chunks from the previous deployment
   id: carry
-  uses: terryuuang/assetcarry@v0.5.0
+  uses: terryuuang/assetcarry@v0.5.1
   with:
     previous: previous-dist
     next: dist
@@ -112,7 +114,7 @@ Make a previous **raw** production build available to the deploy job, for exampl
 Pass `${{ steps.carry.outputs.output-dir }}` to the upload step. The action also sets `retained-files` and `retained-bytes`. Use a YAML multiline value for `previous` or `assets` to specify more than one directory. The action uses the GitHub runner's Node.js runtime, so it works without an npm install step. Other CI systems can use the CLI directly:
 
 ```sh
-npm exec --yes --package=https://github.com/terryuuang/assetcarry/releases/download/v0.5.0/assetcarry-0.5.0.tgz -- \
+npm exec --yes --package=https://github.com/terryuuang/assetcarry/releases/download/v0.5.1/assetcarry-0.5.1.tgz -- \
   assetcarry stage --previous previous-dist --next dist --out release --max-bytes 5242880
 # Upload release/ to your host. Archive dist/ after the deploy succeeds.
 ```

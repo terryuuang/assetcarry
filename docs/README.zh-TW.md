@@ -14,10 +14,12 @@ AssetCarry 讀取**目前線上的建置目錄**和**準備上線的建置目錄
 
 ## 快速開始
 
+0.5.1 修正單值參數重複指定、跨 HTTP 標頭的快取旗標判斷與輸出上層目錄不存在時的錯誤回報；並擴充驗證及部署測試。詳見[版本紀錄](../CHANGELOG.md)。
+
 需要 Node.js 22 以上。
 
 ```sh
-npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.5.0/assetcarry-0.5.0.tgz
+npm install --global https://github.com/terryuuang/assetcarry/releases/download/v0.5.1/assetcarry-0.5.1.tgz
 assetcarry stage --previous previous-dist --next dist --out release
 ```
 
@@ -42,7 +44,7 @@ assetcarry stage --preset angular --previous previous/browser --next dist/my-app
 在 workflow 產生 `dist/` 並下載上一版原始建置產物之後，加入以下步驟：
 
 ```yaml
-- uses: terryuuang/assetcarry@v0.5.0
+- uses: terryuuang/assetcarry@v0.5.1
   id: carry
   with:
     previous: previous-dist
