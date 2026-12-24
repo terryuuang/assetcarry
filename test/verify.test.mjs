@@ -269,6 +269,88 @@ test('stops reading early and reports byte bounds when the response is already l
   assert.equal(failure.actualSha256, undefined);
 });
 
+test('asset cache policy contract accepts documented immutability and rejects weaker or malformed headers', async (t) => {
+  const policies = {
+    'canonical.js': 'public, max-age=31536000, immutable',
+    'quoted.js': 'MAX-AGE="3600",IMMUTABLE',
+    'spaces.js': 'max-age=31536000  ,  immutable',
+    'zeros.js': 'max-age=003600, immutable',
+    'quoted-comma.js': 'public, max-age=31536000, immutable, foo="a,b,c"',
+    'below-min.js': 'public, max-age=60, immutable',
+    'no-immutable.js': 'public, max-age=31536000',
+    'no-store.js': 'no-store, public, max-age=31536000, immutable',
+    'no-cache.js': 'PUBLIC, MAX-AGE=31536000, IMMUTABLE, NO-CACHE',
+    'semicolon.js': 'public, max-age=31536000, immutable;x',
+  };
+  const accepted = ['canonical.js', 'quoted.js', 'spaces.js', 'zeros.js', 'quoted-comma.js'];
+  const run = await setup(t, { old: Object.fromEntries(Object.keys(policies).map((f) => [f, javascript])) }, (request, response) => {
+    const name = request.url.split('/').pop();
+    if (!(name in policies)) {
+      response.writeHead(200, { 'content-type': 'text/html', 'cache-control': 'no-cache' }).end('<title>index</title>');
+      return;
+    }
+    response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': policies[name] }).end(javascript);
+  });
+  const result = await run(['--check-cache', '--min-max-age', '3600']);
+  assert.equal(result.status, 5, result.stderr);
+  const report = JSON.parse(result.stdout);
+  assert.deepEqual(report.failures.map(({ path, reason }) => [path, reason]),
+    Object.keys(policies).filter((f) => !accepted.includes(f)).sort().map((f) => [`assets/${f}`, 'asset-cache-policy']));
+  assert.deepEqual(report.probes, { checked: 1, passed: 1 });
+});
+
+test('html cache probe accepts revalidation-only policies and rejects any policy that can serve stale HTML', async (t) => {
+  const pages = {
+    'no-cache': 'no-cache',
+    'no-store': 'no-store',
+    'zero-private': 'private, max-age=0',
+    'zero-shared': 'max-age=0, s-maxage=0',
+    'swr': 'max-age=0, stale-while-revalidate=60',
+    'sie': 'max-age=0, stale-if-error=60',
+    'shared-1': 'max-age=0, s-maxage=1',
+    'immutable-zero': 'immutable, max-age=0',
+    'sixty': 'max-age=60',
+    'absent': null,
+  };
+  const acceptedPages = new Set(['no-cache', 'no-store', 'zero-private', 'zero-shared']);
+  const root = await mkdtemp(path.join(os.tmpdir(), 'assetcarry-html-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  await mkdir(path.join(root, 'old', 'assets'), { recursive: true });
+  await writeFile(path.join(root, 'old', 'assets', 'ok.js'), javascript);
+  const server = createServer((request, response) => {
+    if (request.url.endsWith('.js')) {
+      response.writeHead(200, { 'content-type': 'text/javascript', 'cache-control': 'public, max-age=31536000, immutable' }).end(javascript);
+      return;
+    }
+    const tag = request.url.replace(/^\/preview\/|\/$/g, '');
+    response.writeHead(200, { 'content-type': 'text/html', ...(pages[tag] ? { 'cache-control': pages[tag] } : {}) }).end('<title>index</title>');
+  });
+  server.listen(0, '127.0.0.1');
+  t.after(() => new Promise((resolve) => {
+    server.close(resolve);
+    server.closeAllConnections();
+  }));
+  await once(server, 'listening');
+  for (const [tag, header] of Object.entries(pages)) {
+    const base = `http://127.0.0.1:${server.address().port}/preview/${tag}`;
+    const result = await new Promise((resolve, reject) => {
+      execFile(process.execPath, [cli, 'verify', '--build', 'old', '--json', '--base-url', base, '--check-cache', '--min-max-age', '3600'],
+        { cwd: root }, (error, stdout, stderr) => {
+          if (error && typeof error.code !== 'number') reject(error);
+          else resolve({ status: error?.code ?? 0, stdout, stderr });
+        });
+    });
+    if (acceptedPages.has(tag)) {
+      assert.equal(result.status, 0, `${tag}: ${result.stderr}`);
+      assert.deepEqual(JSON.parse(result.stdout).probes, { checked: 1, passed: 1 }, tag);
+    } else {
+      assert.equal(result.status, 5, `${tag}: ${result.stderr}`);
+      assert.deepEqual(JSON.parse(result.stdout).failures.map(({ path, reason }) => [path, reason]),
+        [['/', 'html-cache-policy']], `${tag}: header ${JSON.stringify(header)} must be rejected`);
+    }
+  }
+});
+
 test('Angular verification checks root bundles and rejects an HTML fallback for a missing root chunk', async (t) => {
   const run = await setup(t, { old: { 'main-ABCDEFGH.js': javascript, 'ngsw-worker.js': 'excluded' } }, (request, response) => {
     if (request.url === '/preview/main-ABCDEFGH.js') {
